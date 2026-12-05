@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#050712" />
-    <meta name="description" content="Tilt through a neon tunnel, collect points, and avoid the red crosses." />
+    <meta name="description" content="Choose a level, tilt through a neon tunnel, and reach the finish line." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -22,7 +22,11 @@
       <header id="hud" class="hud hidden" aria-live="polite">
         <div class="metric"><span>Score</span><strong id="hud-score">0</strong></div>
         <div class="metric"><span>Time</span><strong id="hud-time">0.0s</strong></div>
-        <div class="metric"><span>Distance</span><strong id="hud-distance">0m</strong></div>
+        <div class="metric distance-metric">
+          <span id="hud-level">Level 1 · Distance</span>
+          <strong id="hud-distance">0 / 500m</strong>
+          <progress id="hud-progress" value="0" max="500" aria-label="Tunnel progress"></progress>
+        </div>
         <div class="hud-actions">
           <button id="pause-button" class="icon-button" type="button">Pause</button>
           <button id="restart-button" class="icon-button" type="button">Restart</button>
@@ -32,9 +36,21 @@
 
       <main id="start-screen" class="screen active">
         <section class="panel start-panel">
-          <p class="eyebrow">Tilt · Collect · Survive</p>
+          <p class="eyebrow">Tilt · Collect · Finish</p>
           <h1>Balance<br /><span>Tunnel</span></h1>
-          <p class="lede">Hold your phone comfortably. Tilt to move. Stay centered for safe points.</p>
+          <p class="lede">Choose your challenge. Collect points, dodge red crosses, and reach the end.</p>
+          <fieldset class="level-selector" aria-describedby="level-description">
+            <legend>Choose a level</legend>
+            <label class="level-option">
+              <input id="level-1" type="radio" name="level" value="1" checked />
+              <span><strong>Level 1</strong><small>Left &amp; right · 500m</small></span>
+            </label>
+            <label class="level-option">
+              <input id="level-2" type="radio" name="level" value="2" />
+              <span><strong>Level 2</strong><small>All directions · 800m</small></span>
+            </label>
+          </fieldset>
+          <p id="level-description" class="level-description">Tilt left and right. Reach the end of the 500m tunnel.</p>
           <div class="legend" aria-label="Scoring guide">
             <span class="legend-item white"><i>+1</i> Center line</span>
             <span class="legend-item cyan"><i>+5</i> Medium risk</span>
@@ -54,9 +70,9 @@
 
       <section id="countdown-screen" class="screen countdown-screen" aria-live="assertive">
         <div>
-          <p>Hold steady</p>
+          <p id="countdown-level">Level 1 · Hold steady</p>
           <strong id="countdown-value">3</strong>
-          <span>Neutral position calibrated</span>
+          <span id="countdown-guidance">Tilt left and right · 500m to the finish</span>
         </div>
       </section>
 
@@ -64,15 +80,19 @@
         <div class="panel compact-panel">
           <p class="eyebrow">Run paused</p>
           <h2>Stay balanced</h2>
-          <button id="resume-button" class="primary-button" type="button">Resume</button>
-          <button id="pause-sound-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="audio-settings">Audio</button>
+          <div class="primary-actions">
+            <button id="resume-button" class="primary-button" type="button">Resume</button>
+            <button id="pause-home" class="secondary-button" type="button">Choose level</button>
+            <button id="pause-sound-button" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="audio-settings">Audio</button>
+          </div>
         </div>
       </section>
 
       <section id="game-over-screen" class="screen">
         <div class="panel game-over-panel">
-          <p class="eyebrow">Signal lost</p>
-          <h2>Game Over</h2>
+          <p id="result-eyebrow" class="eyebrow">Level 1 · Signal lost</p>
+          <h2 id="result-title">Game Over</h2>
+          <p id="result-message" class="result-message">Try again to reach the end of the tunnel.</p>
           <p id="new-best" class="new-best hidden">New high score</p>
           <div class="results">
             <div><span>Score</span><strong id="result-score">0</strong></div>
@@ -81,7 +101,9 @@
             <div><span>Best</span><strong id="result-best">0</strong></div>
           </div>
           <div class="primary-actions">
+            <button id="next-level-button" class="primary-button hidden" type="button">Play Level 2</button>
             <button id="game-over-restart" class="primary-button" type="button">Restart</button>
+            <button id="game-over-home" class="secondary-button" type="button">Choose level</button>
             <button id="game-over-sound" class="secondary-button" type="button" aria-haspopup="dialog" aria-controls="audio-settings">Audio</button>
           </div>
         </div>

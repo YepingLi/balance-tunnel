@@ -2,7 +2,16 @@
 
 A mobile-first 3D tilt game built with TypeScript, Vite, Three.js, and the Web Audio API.
 
-Hold a phone in landscape and tilt in two dimensions. A centered phone follows the safe white `+1` chain. Move away from center to collect cyan `+5` and gold `+10` balls. Touching a glowing red cross ends the run.
+Hold a phone in landscape and choose a level. A centered phone follows the safe white `+1` chain. Move away from center to collect cyan `+5` and gold `+10` balls. Touching a glowing red cross ends the run. Reach the gold finish ring to clear the level.
+
+## Levels
+
+- **Level 1 — 500m:** tilt left/right to move along a horizontal line. Rewards and obstacles appear on that same line; forward/backward tilt has no effect.
+- **Level 2 — 800m:** the original two-axis controls, with rewards and obstacles throughout the tunnel cross-section.
+
+Both tunnels have a fixed length. The HUD shows distance and progress to the finish; the run stops at the endpoint and displays a Level Complete result. After Level 1, choose **Play Level 2** to continue. Replay the current level or use **Choose level** from pause/results to switch. Both levels are also available from the start screen.
+
+Lengths and movement modes are configured in `src/app/Levels.ts`.
 
 ## Game Link
 
@@ -42,9 +51,10 @@ The production files are generated in `dist/` and can be deployed to any static 
 ## Controls
 
 - **Start** requests motion permission, captures the current phone pose as neutral, and begins a short countdown.
-- Tilt left/right and forward/backward to move.
+- Choose **Level 1** for left/right movement or **Level 2** for left/right and forward/backward movement.
 - **Pause/Resume** freezes or continues the run without recalibration.
 - **Restart** starts a new run and recalibrates.
+- **Choose level** returns to the level selector; starting a level resets its score, time, distance, and neutral pose.
 - **Audio** opens separate 0–100% sliders for background music and sound effects. Opening it during play pauses the game; close it and tap Resume to continue.
 - **Mute all** silences both channels without changing their saved levels. These controls affect only this game's audio, independently of the phone's system volume.
 
@@ -77,8 +87,11 @@ tests         unit and PWA checks
 - Rotate to landscape.
 - Grant motion permission after tapping Start.
 - Confirm a balanced phone collects the white center chain.
-- Confirm two-axis tilt reaches cyan and gold balls.
+- In Level 1, confirm only left/right tilt moves the player and all balls/crosses lie on the horizontal route.
+- In Level 2, confirm two-axis tilt reaches cyan and gold balls.
 - Confirm red crosses end the run.
+- Reach 500m in Level 1 and 800m in Level 2; confirm Level Complete stops the run at exactly that distance.
+- Test Play Level 2 after clearing Level 1, replaying a level, and switching levels from pause/results.
 - Test Pause, Resume, Restart, Sound, background auto-pause, and home-screen installation.
 
 The game was implemented from the local `Balance-Tunnel-Implementation-Spec.md` product and technical plan.

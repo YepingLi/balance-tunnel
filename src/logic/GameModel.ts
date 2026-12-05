@@ -1,5 +1,6 @@
 import { CONFIG } from '../app/Config';
 import { GameState } from '../app/GameState';
+import { LEVELS, type LevelConfig, type LevelId } from '../app/Levels';
 import { clamp01 } from './math';
 
 export class GameModel {
@@ -9,9 +10,20 @@ export class GameModel {
   distance = 0;
   speed = CONFIG.speed.start;
   highScore = 0;
+  level: LevelConfig = LEVELS[1];
 
   constructor(highScore = 0) {
     this.highScore = Math.max(0, Math.floor(highScore));
+  }
+
+  get distanceRemaining(): number { return Math.max(0, this.level.length - this.distance); }
+
+  get reachedFinish(): boolean { return this.distanceRemaining === 0; }
+
+  selectLevel(id: LevelId): void {
+    this.level = LEVELS[id];
+    this.reset();
+    this.state = GameState.Start;
   }
 
   reset(): void {
@@ -38,12 +50,15 @@ export class GameModel {
     if (this.state === GameState.Paused) this.state = GameState.Playing;
   }
 
-  update(deltaSeconds: number): void {
-    if (this.state !== GameState.Playing || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
+  update(deltaSeconds: number): number {
+    if (this.state !== GameState.Playing || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0 || this.reachedFinish) return 0;
     const dt = Math.min(deltaSeconds, 0.1);
-    this.time += dt;
-    this.speed = speedAtTime(this.time);
-    this.distance += this.speed * dt;
+    this.speed = speedAtTime(this.time + dt);
+    const travel = Math.min(this.speed * dt, this.distanceRemaining);
+    const activeDelta = travel / this.speed;
+    this.time += activeDelta;
+    this.distance = Math.min(this.level.length, this.distance + travel);
+    return activeDelta;
   }
 
   addScore(value: 1 | 5 | 10): void {
@@ -51,8 +66,18 @@ export class GameModel {
   }
 
   endRun(): boolean {
-    if (this.state === GameState.GameOver) return false;
+    if (this.state !== GameState.Playing) return false;
     this.state = GameState.GameOver;
+    return this.updateHighScore();
+  }
+
+  completeRun(): boolean {
+    if (this.state !== GameState.Playing || !this.reachedFinish) return false;
+    this.state = GameState.LevelComplete;
+    return this.updateHighScore();
+  }
+
+  private updateHighScore(): boolean {
     const isNewBest = this.score > this.highScore;
     if (isNewBest) this.highScore = this.score;
     return isNewBest;

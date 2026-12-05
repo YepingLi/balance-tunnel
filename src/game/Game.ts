@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../app/Config';
+import { LEVELS, type LevelConfig } from '../app/Levels';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { TiltVector } from '../logic/TiltMath';
 import { Player } from './Player';
@@ -44,17 +45,19 @@ export class Game {
     this.render();
   }
 
-  reset(): void {
+  reset(level: LevelConfig = LEVELS[1]): void {
     this.elapsed = 0;
-    this.player.reset();
-    this.spawns.reset();
+    this.player.reset(level.movement);
+    this.spawns.reset(level.movement);
+    this.tunnel.reset(level.length);
+    this.camera.position.set(0, 0, 7.5);
     this.running = false;
     this.render();
   }
 
   setRunning(running: boolean): void { this.running = running; }
 
-  update(delta: number, speed: number, tilt: TiltVector): void {
+  update(delta: number, speed: number, tilt: TiltVector, distanceRemaining = Infinity): void {
     const dt = Math.min(Math.max(delta, 0), 0.1);
     if (!this.running || this.webglLost) {
       this.render();
@@ -62,9 +65,9 @@ export class Game {
     }
     this.elapsed += dt;
     const energy = this.audio.energy();
-    this.tunnel.update(dt, speed, energy, this.elapsed);
+    this.tunnel.update(dt, speed, energy, this.elapsed, distanceRemaining);
     this.player.update(dt, tilt, energy, this.elapsed);
-    this.spawns.update(dt, speed, this.elapsed);
+    this.spawns.update(dt, speed, this.elapsed, distanceRemaining);
     const result = this.spawns.collisions(this.player.position);
     result.scores.forEach((value) => this.callbacks.onScore(value));
     if (result.hitObstacle) this.callbacks.onCrash();

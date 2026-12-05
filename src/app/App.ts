@@ -1,4 +1,5 @@
 import { GameState } from './GameState';
+import type { LevelId } from './Levels';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Game } from '../game/Game';
 import { TiltController } from '../input/TiltController';
@@ -20,6 +21,7 @@ export class App {
   private countdownToken = 0;
   private disposed = false;
   private starting = false;
+  private resultTimer = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.game = new Game(canvas, this.audio, {
@@ -31,6 +33,9 @@ export class App {
       pause: () => this.togglePause(),
       resume: () => this.resume(),
       restart: () => this.startRun(),
+      selectLevel: (level) => this.selectLevel(level),
+      nextLevel: () => this.nextLevel(),
+      home: () => this.showLevelSelection(),
       openAudio: () => { this.pause(); this.ui.showAudioSettings(); },
       toggleSound: () => this.toggleSound(),
       setMusicVolume: (volume) => {
@@ -45,6 +50,8 @@ export class App {
       },
     });
     this.ui.setSound(this.audio.isEnabled());
+    this.ui.setLevel(this.model.level);
+    this.game.reset(this.model.level);
     this.ui.setVolumes(this.audio.getMusicVolume(), this.audio.getEffectsVolume());
     this.ui.updateResults(0, 0, 0, this.model.highScore, false);
     this.ui.showState(GameState.Start);
@@ -59,7 +66,9 @@ export class App {
   private startRun = async (): Promise<void> => {
     if (this.starting) return;
     this.starting = true;
+    window.clearTimeout(this.resultTimer);
     this.countdownToken++;
+    this.game.setRunning(false);
     this.ui.setBusy(true);
     this.ui.setError();
     this.model.state = GameState.RequestingPermission;
@@ -75,8 +84,10 @@ export class App {
       if (!hasReading || !this.tilt.calibrate()) {
         throw new Error('No tilt sensor data was received. Open this game on a phone and make sure motion access is enabled.');
       }
-      this.game.reset();
+      if (this.disposed) return;
+      this.game.reset(this.model.level);
       this.model.beginCountdown();
+      this.ui.setPauseLabel(false);
       this.ui.updateMetrics(0, 0, 0);
       this.ui.showState(this.model.state);
       const token = ++this.countdownToken;
@@ -100,6 +111,36 @@ export class App {
       this.ui.setBusy(false);
     }
   };
+
+  private selectLevel(level: LevelId): void {
+    if (this.starting || ![GameState.Start, GameState.Unsupported].includes(this.model.state)) return;
+    this.model.selectLevel(level);
+    this.game.reset(this.model.level);
+    this.ui.setLevel(this.model.level);
+    this.ui.setError();
+    this.ui.showState(this.model.state);
+  }
+
+  private nextLevel = async (): Promise<void> => {
+    if (this.starting || this.model.state !== GameState.LevelComplete || this.model.level.id !== 1) return;
+    this.model.selectLevel(2);
+    this.ui.setLevel(this.model.level);
+    await this.startRun();
+  };
+
+  private showLevelSelection(): void {
+    if (this.starting) return;
+    window.clearTimeout(this.resultTimer);
+    this.countdownToken++;
+    this.game.setRunning(false);
+    this.audio.reset();
+    this.model.selectLevel(this.model.level.id);
+    this.game.reset(this.model.level);
+    this.ui.setLevel(this.model.level);
+    this.ui.setPauseLabel(false);
+    this.ui.setError();
+    this.ui.showState(this.model.state);
+  }
 
   private togglePause = (): void => {
     if (this.model.state === GameState.Playing) this.pause();
@@ -153,7 +194,17 @@ export class App {
     const isNewBest = this.model.endRun();
     if (isNewBest) this.storage.setHighScore(this.model.highScore);
     this.ui.updateResults(this.model.score, this.model.time, this.model.distance, this.model.highScore, isNewBest);
-    window.setTimeout(() => this.ui.showState(this.model.state), 360);
+    this.resultTimer = window.setTimeout(() => this.ui.showState(this.model.state), 360);
+  }
+
+  private onComplete(): void {
+    if (this.model.state !== GameState.Playing || !this.model.reachedFinish) return;
+    this.game.setRunning(false);
+    this.audio.setPaused(true);
+    const isNewBest = this.model.completeRun();
+    if (isNewBest) this.storage.setHighScore(this.model.highScore);
+    this.ui.updateResults(this.model.score, this.model.time, this.model.distance, this.model.highScore, isNewBest);
+    this.ui.showState(this.model.state);
   }
 
   private loop = (now: number): void => {
@@ -166,8 +217,9 @@ export class App {
         this.pause();
         this.ui.setError('Tilt signal paused. Restart to recalibrate.');
       } else {
-        this.model.update(delta);
-        this.game.update(delta, this.model.speed, tilt);
+        const activeDelta = this.model.update(delta);
+        this.game.update(activeDelta, this.model.speed, tilt, this.model.distanceRemaining);
+        if (this.model.state === GameState.Playing && this.model.reachedFinish) this.onComplete();
         this.ui.updateMetrics(this.model.score, this.model.time, this.model.distance);
       }
     } else {
@@ -197,6 +249,7 @@ export class App {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.animationFrame);
+    window.clearTimeout(this.resultTimer);
     this.countdownToken++;
     this.game.dispose();
     this.tilt.dispose();

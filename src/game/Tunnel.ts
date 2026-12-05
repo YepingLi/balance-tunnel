@@ -7,6 +7,8 @@ export class Tunnel {
   private materials: THREE.MeshBasicMaterial[] = [];
   private starField: THREE.Points;
   private starPositions: Float32Array;
+  private rails: THREE.Line[] = [];
+  private finish = new THREE.Group();
 
   constructor() {
     const geometry = new THREE.TorusGeometry(CONFIG.tunnel.radius, 0.035, 6, 64);
@@ -27,8 +29,25 @@ export class Tunnel {
         new THREE.Vector3(Math.cos(angle) * CONFIG.tunnel.radius, Math.sin(angle) * CONFIG.tunnel.radius, CONFIG.tunnel.nearZ),
         new THREE.Vector3(Math.cos(angle) * CONFIG.tunnel.radius, Math.sin(angle) * CONFIG.tunnel.radius, CONFIG.tunnel.farZ),
       ];
-      this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMaterial));
+      const rail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMaterial);
+      this.rails.push(rail);
+      this.group.add(rail);
     }
+
+    const finishMaterial = new THREE.MeshBasicMaterial({ color: 0xffca4f });
+    const finishRing = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.tunnel.radius - 0.12, 0.12, 8, 96), finishMaterial);
+    this.finish.add(finishRing);
+    const markerGeometry = new THREE.BoxGeometry(0.36, 0.36, 0.16);
+    const markerMaterial = new THREE.MeshBasicMaterial({ color: 0xf4fbff });
+    for (let i = 0; i < 24; i++) {
+      const angle = i / 24 * Math.PI * 2;
+      const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+      marker.position.set(Math.cos(angle) * 5.55, Math.sin(angle) * 5.55, 0);
+      marker.rotation.z = angle;
+      this.finish.add(marker);
+    }
+    this.finish.visible = false;
+    this.group.add(this.finish);
 
     this.starPositions = new Float32Array(240 * 3);
     for (let i = 0; i < 240; i++) this.resetStar(i, Math.random() * 110 - 100);
@@ -38,7 +57,18 @@ export class Tunnel {
     this.group.add(this.starField);
   }
 
-  update(delta: number, speed: number, energy: number, elapsed: number): void {
+  reset(length: number): void {
+    this.rings.forEach((ring, index) => {
+      ring.position.z = CONFIG.tunnel.nearZ - index * CONFIG.tunnel.ringSpacing;
+      ring.rotation.z = index * 0.075;
+      ring.scale.setScalar(1);
+    });
+    for (let i = 0; i < 240; i++) this.resetStar(i, Math.random() * 110 - 100);
+    (this.starField.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    this.setDistanceRemaining(length);
+  }
+
+  update(delta: number, speed: number, energy: number, elapsed: number, distanceRemaining = Infinity): void {
     const totalLength = CONFIG.tunnel.ringCount * CONFIG.tunnel.ringSpacing;
     this.rings.forEach((ring, index) => {
       ring.position.z += speed * delta;
@@ -55,13 +85,34 @@ export class Tunnel {
       if (this.starPositions[zIndex] > CONFIG.tunnel.nearZ) this.resetStar(i, CONFIG.tunnel.farZ - Math.random() * 18);
     }
     (this.starField.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    this.setDistanceRemaining(distanceRemaining);
   }
 
   dispose(): void {
-    this.rings[0]?.geometry.dispose();
-    this.materials.forEach((material) => material.dispose());
-    this.starField.geometry.dispose();
-    (this.starField.material as THREE.Material).dispose();
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    this.group.traverse((object) => {
+      if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+        geometries.add(object.geometry);
+        const entries = Array.isArray(object.material) ? object.material : [object.material];
+        entries.forEach((material) => materials.add(material));
+      }
+    });
+    geometries.forEach((geometry) => geometry.dispose());
+    materials.forEach((material) => material.dispose());
+  }
+
+  private setDistanceRemaining(distance: number): void {
+    this.rings.forEach((ring) => { ring.visible = ring.position.z >= -distance; });
+    this.finish.position.z = -distance;
+    this.finish.visible = distance <= -CONFIG.tunnel.farZ;
+    const endZ = Math.max(CONFIG.tunnel.farZ, -distance);
+    this.rails.forEach((rail) => {
+      const positions = rail.geometry.attributes.position as THREE.BufferAttribute;
+      positions.setZ(1, endZ);
+      positions.needsUpdate = true;
+      rail.geometry.computeBoundingSphere();
+    });
   }
 
   private resetStar(index: number, z: number): void {

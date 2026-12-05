@@ -6,5 +6,6 @@ export enum GameState {
   Playing = 'PLAYING',
   Paused = 'PAUSED',
   GameOver = 'GAME_OVER',
+  LevelComplete = 'LEVEL_COMPLETE',
   Unsupported = 'UNSUPPORTED',
 }

@@ -1,4 +1,5 @@
 import { GameState } from '../app/GameState';
+import { LEVELS, type LevelConfig, type LevelId } from '../app/Levels';
 
 type Handler = () => void | Promise<void>;
 
@@ -20,12 +21,16 @@ export class UIController {
   private scorePop = required<HTMLElement>('score-pop');
   private audioDialog = required<HTMLDialogElement>('audio-settings');
   private callbacks: Array<() => void> = [];
+  private level: LevelConfig = LEVELS[1];
 
   bind(actions: {
     start: Handler;
     pause: Handler;
     resume: Handler;
     restart: Handler;
+    selectLevel: (level: LevelId) => void;
+    nextLevel: Handler;
+    home: Handler;
     openAudio: Handler;
     toggleSound: Handler;
     setMusicVolume: (volume: number) => void;
@@ -36,6 +41,15 @@ export class UIController {
     this.on('resume-button', actions.resume);
     this.on('restart-button', actions.restart);
     this.on('game-over-restart', actions.restart);
+    this.on('next-level-button', actions.nextLevel);
+    this.on('pause-home', actions.home);
+    this.on('game-over-home', actions.home);
+    for (const id of [1, 2] as const) {
+      const input = required<HTMLInputElement>(`level-${id}`);
+      const listener = (): void => { if (input.checked) actions.selectLevel(id); };
+      input.addEventListener('change', listener);
+      this.callbacks.push(() => input.removeEventListener('change', listener));
+    }
     ['start-sound-button', 'hud-sound-button', 'pause-sound-button', 'game-over-sound'].forEach((id) => this.on(id, actions.openAudio));
     this.on('audio-close', () => this.audioDialog.close());
     this.on('audio-mute-button', actions.toggleSound);
@@ -62,13 +76,39 @@ export class UIController {
     if ([GameState.Start, GameState.Unsupported, GameState.RequestingPermission].includes(state)) this.startScreen.classList.add('active');
     if (state === GameState.Countdown) this.countdownScreen.classList.add('active');
     if (state === GameState.Paused) this.pauseScreen.classList.add('active');
-    if (state === GameState.GameOver) this.gameOverScreen.classList.add('active');
+    if (state === GameState.GameOver || state === GameState.LevelComplete) {
+      const complete = state === GameState.LevelComplete;
+      this.gameOverScreen.classList.add('active');
+      this.gameOverScreen.classList.toggle('completed', complete);
+      required('result-eyebrow').textContent = `${this.level.name} · ${complete ? 'Finish reached' : 'Signal lost'}`;
+      required('result-title').textContent = complete ? 'Level Complete' : 'Game Over';
+      required('result-message').textContent = complete
+        ? `${this.level.length}m cleared. ${this.level.id === 1 ? 'Ready to move in all directions?' : 'You made it through the final tunnel!'}`
+        : `Try again to reach the end of the ${this.level.length}m tunnel.`;
+      required('next-level-button').classList.toggle('hidden', !complete || this.level.id !== 1);
+      required('game-over-restart').textContent = complete ? 'Play again' : 'Restart';
+      required('game-over-restart').classList.toggle('primary-button', !complete || this.level.id === 2);
+      required('game-over-restart').classList.toggle('secondary-button', complete && this.level.id === 1);
+    }
+  }
+
+  setLevel(level: LevelConfig): void {
+    this.level = level;
+    for (const id of [1, 2] as const) required<HTMLInputElement>(`level-${id}`).checked = level.id === id;
+    required('level-description').textContent = level.description;
+    required('hud-level').textContent = `${level.name} · Distance`;
+    required('countdown-level').textContent = `${level.name} · Hold steady`;
+    const directions = level.movement === 'horizontal' ? 'Tilt left and right' : 'Tilt in all directions';
+    required('countdown-guidance').textContent = `${directions} · ${level.length}m to the finish`;
+    required<HTMLProgressElement>('hud-progress').max = level.length;
   }
 
   updateMetrics(score: number, time: number, distance: number): void {
     required('hud-score').textContent = String(score);
     required('hud-time').textContent = this.formatTime(time);
-    required('hud-distance').textContent = `${Math.floor(distance)}m`;
+    const progress = Math.min(this.level.length, Math.max(0, distance));
+    required('hud-distance').textContent = `${Math.floor(progress)} / ${this.level.length}m`;
+    required<HTMLProgressElement>('hud-progress').value = progress;
   }
 
   updateResults(score: number, time: number, distance: number, best: number, isNewBest: boolean): void {
@@ -109,6 +149,10 @@ export class UIController {
     const button = required<HTMLButtonElement>('start-button');
     button.disabled = busy;
     button.textContent = busy ? 'Connecting…' : 'Start';
+    for (const id of ['restart-button', 'game-over-restart', 'next-level-button', 'pause-home', 'game-over-home']) {
+      required<HTMLButtonElement>(id).disabled = busy;
+    }
+    for (const id of [1, 2] as const) required<HTMLInputElement>(`level-${id}`).disabled = busy;
   }
 
   setError(message = ''): void {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../app/Config';
+import type { MovementMode } from '../app/Levels';
 import { bonusPoint, obstacleInterval, obstaclePoint, separated, type SpawnPoint } from '../logic/SpawnRules';
 import { ScoreBall, type ScoreValue } from './ScoreBall';
 import { RedCross } from './RedCross';
@@ -17,6 +18,7 @@ export class SpawnManager {
   private bonusTimer = 0;
   private obstacleTimer = 1.4;
   private recentPoints: Array<SpawnPoint & { z: number }> = [];
+  private movement: MovementMode = 'free';
 
   constructor() {
     for (let i = 0; i < 24; i++) this.addBall(1);
@@ -29,7 +31,8 @@ export class SpawnManager {
     }
   }
 
-  reset(): void {
+  reset(movement: MovementMode = 'free'): void {
+    this.movement = movement;
     this.whiteTimer = 0;
     this.bonusTimer = 0.8;
     this.obstacleTimer = 1.5;
@@ -38,21 +41,21 @@ export class SpawnManager {
     this.crosses.forEach((cross) => cross.deactivate());
   }
 
-  update(delta: number, speed: number, elapsed: number): void {
+  update(delta: number, speed: number, elapsed: number, distanceRemaining = Infinity): void {
     this.whiteTimer -= delta;
     this.bonusTimer -= delta;
     this.obstacleTimer -= delta;
     if (this.whiteTimer <= 0) {
-      this.spawnBall(1, { x: 0, y: 0 });
+      this.spawnBall(1, { x: 0, y: 0 }, distanceRemaining);
       this.whiteTimer += CONFIG.spawn.whiteInterval;
     }
     if (this.bonusTimer <= 0) {
       const value: 5 | 10 = Math.random() < 0.72 ? 5 : 10;
-      this.spawnBall(value, this.findSeparatedPoint(() => bonusPoint(value)));
+      this.spawnBall(value, this.findSeparatedPoint(() => bonusPoint(value, Math.random, this.movement)), distanceRemaining);
       this.bonusTimer += CONFIG.spawn.bonusInterval * (0.82 + Math.random() * 0.38);
     }
     if (this.obstacleTimer <= 0) {
-      this.spawnCross(this.findSeparatedPoint(() => obstaclePoint()));
+      this.spawnCross(this.findSeparatedPoint(() => obstaclePoint(Math.random, this.movement)), distanceRemaining);
       this.obstacleTimer += obstacleInterval(elapsed) * (0.84 + Math.random() * 0.32);
     }
 
@@ -97,17 +100,20 @@ export class SpawnManager {
     this.group.add(ball.group);
   }
 
-  private spawnBall(value: ScoreValue, point: SpawnPoint): void {
+  private spawnBall(value: ScoreValue, point: SpawnPoint, distanceRemaining: number): void {
+    if (CONFIG.player.z - CONFIG.spawn.objectZ > distanceRemaining) return;
     const ball = this.balls.find((candidate) => !candidate.active && candidate.value === value);
     if (!ball) return;
     ball.activate(point.x, point.y, CONFIG.spawn.objectZ);
     this.recentPoints.push({ ...point, z: CONFIG.spawn.objectZ });
   }
 
-  private spawnCross(point: SpawnPoint): void {
+  private spawnCross(point: SpawnPoint, distanceRemaining: number): void {
+    const z = CONFIG.spawn.objectZ - 3 - Math.random() * 5;
+    if (CONFIG.player.z - z > distanceRemaining) return;
     const cross = this.crosses.find((candidate) => !candidate.active);
     if (!cross) return;
-    cross.activate(point.x, point.y, CONFIG.spawn.objectZ - 3 - Math.random() * 5);
+    cross.activate(point.x, point.y, z);
     this.recentPoints.push({ ...point, z: cross.group.position.z });
   }
 
