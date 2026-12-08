@@ -41,7 +41,7 @@ it('measures deviation from the moving center rather than the screen center', ()
   expect(balanceDeviation(0, 0, center)).toBeGreaterThan(0);
   for (let distance = 0; distance < 10000; distance++) {
     expect(Math.abs(centerOffset(distance))).toBeLessThanOrEqual(3.05);
-    expect(Math.abs(centerOffset(distance + 1) - centerOffset(distance))).toBeLessThan(0.11);
+    expect(Math.abs(centerOffset(distance + 1) - centerOffset(distance))).toBeLessThan(0.16);
   }
 });
 

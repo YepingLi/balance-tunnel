@@ -75,7 +75,7 @@ export class Tunnel {
     this.rings.forEach((ring, index) => {
       ring.position.z = CONFIG.tunnel.nearZ - index * CONFIG.tunnel.ringSpacing;
       ring.rotation.z = index * 0.075;
-      ring.scale.setScalar(1);
+      ring.scale.setScalar(this.curved ? 0.6 : 1);
     });
     for (let i = 0; i < 240; i++) this.resetStar(i, Math.random() * 110 - 100);
     (this.starField.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
@@ -92,7 +92,7 @@ export class Tunnel {
       ring.rotation.z += delta * (0.06 + index % 3 * 0.015);
       const pulse = 0.42 + energy * 0.48 + Math.sin(elapsed * 2.2 + index * 0.45) * 0.06;
       (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0.2, Math.min(0.92, pulse));
-      const scale = 1 + energy * 0.012;
+      const scale = (this.curved ? 0.6 : 1) * (1 + energy * 0.012);
       ring.scale.setScalar(scale);
     });
     for (let i = 0; i < 240; i++) {
@@ -145,8 +145,16 @@ export class Tunnel {
     this.rings.forEach(ring => { ring.position.x = offset(ring.position.z); });
     this.rails.forEach((rail, index) => {
       const positions = rail.geometry.attributes.position as THREE.BufferAttribute;
-      const x = Math.cos(index / 12 * Math.PI * 2) * CONFIG.tunnel.radius;
-      for (let j = 0; j < positions.count; j++) positions.setX(j, x + offset(positions.getZ(j)));
+      const radius = CONFIG.tunnel.radius * (this.curved ? 0.6 : 1);
+      const angle = index / 12 * Math.PI * 2;
+      const x = Math.cos(angle) * radius;
+      const material = rail.material as THREE.LineBasicMaterial;
+      material.color.setHex(this.curved ? 0x42b9e8 : 0x193b68);
+      material.opacity = this.curved ? 0.65 : 0.32;
+      for (let j = 0; j < positions.count; j++) {
+        positions.setX(j, x + offset(positions.getZ(j)));
+        positions.setY(j, Math.sin(angle) * radius);
+      }
       positions.needsUpdate = true;
       rail.geometry.computeBoundingSphere();
     });
