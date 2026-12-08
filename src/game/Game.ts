@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { CONFIG } from '../app/Config';
-import { LEVELS, type LevelConfig } from '../app/Levels';
+import { isBalanceLevel, LEVELS, type LevelConfig } from '../app/Levels';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { TiltVector } from '../logic/TiltMath';
 import { Player } from './Player';
 import { SpawnManager } from './SpawnManager';
+import { centerOffset, balanceDeviation } from '../logic/BalancePath';
 import { Tunnel } from './Tunnel';
 
 export interface GameCallbacks {
@@ -21,8 +22,10 @@ export class Game {
   private spawns = new SpawnManager();
   private callbacks: GameCallbacks;
   private audio: AudioEngine;
+  private curved = false;
+  private travelled = 0;
   private balanceMode = false;
-  get deviation(): number { return Math.max(0, Math.min(1, (this.player.position.length() / CONFIG.player.maxRadius - 0.1) / 0.9)); }
+  get deviation(): number { return Math.max(0, Math.min(1, balanceDeviation(this.player.position.x, this.player.position.y, this.curved ? centerOffset(this.travelled) : 0))); }
   private running = false;
   private elapsed = 0;
   private webglLost = false;
@@ -48,12 +51,14 @@ export class Game {
   }
 
   reset(level: LevelConfig = LEVELS[1]): void {
-    this.balanceMode = level.id === 0;
+    this.balanceMode = isBalanceLevel(level.id);
+    this.curved = level.id === '0+';
+    this.travelled = 0;
     this.spawns.group.visible = !this.balanceMode;
     this.elapsed = 0;
     this.player.reset(level.movement);
     this.spawns.reset(level.movement);
-    this.tunnel.reset(level.length);
+    this.tunnel.reset(level.length, this.curved);
     this.camera.position.set(0, 0, 7.5);
     this.running = false;
     this.render();
@@ -68,6 +73,7 @@ export class Game {
       return;
     }
     this.elapsed += dt;
+    this.travelled += speed * dt;
     const energy = this.audio.energy();
     this.tunnel.update(dt, speed, energy, this.elapsed, distanceRemaining);
     this.player.update(dt, tilt, energy, this.elapsed);

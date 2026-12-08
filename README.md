@@ -6,6 +6,8 @@ Hold a phone in landscape and choose a level. A centered phone follows the safe 
 
 ## Levels
 
+- **Level 0+ — winding balance:** the same timer, 100-point starting score, drift penalties, music fade, and static as Level 0. Tilt left/right to follow the gold center line through smooth horizontal bends. The gold ring marks the target at the player's position; upcoming bends are visible ahead. No collectibles or obstacles.
+
 - **Level 0 — timed balance:** choose 10–1800 seconds (default 60). Start with 100 points. Keep the ball within the central 10% of the movement radius to preserve points and clear music. Outside it, points fall continuously (up to 5 per second), music fades to 15%, and static increases with displacement. No collectibles or obstacles. Pausing freezes the timer and silences playback; time expiry completes the session. Music/effects sliders and mute still apply.
 
 - **Level 1 — 500m:** tilt left/right to move along a horizontal line. Rewards and obstacles appear on that same line; forward/backward tilt has no effect.

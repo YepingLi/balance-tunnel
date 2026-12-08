@@ -1,4 +1,4 @@
-export type LevelId = 0 | 1 | 2;
+export type LevelId = 0 | '0+' | 1 | 2;
 export type MovementMode = 'horizontal' | 'free';
 
 export interface LevelConfig {
@@ -9,8 +9,11 @@ export interface LevelConfig {
   readonly description: string;
 }
 
+export function isBalanceLevel(id: LevelId): boolean { return id === 0 || id === '0+'; }
+
 export const LEVELS: Readonly<Record<LevelId, LevelConfig>> = Object.freeze({
   0: Object.freeze({ id: 0, name: 'Level 0', movement: 'free', length: Infinity, description: 'Stay in the center. Start with 100 points; drifting loses points and adds static. Finish when the timer ends.' }),
+  '0+': Object.freeze({ id: '0+', name: 'Level 0+', movement: 'horizontal', length: Infinity, description: 'Follow the winding center line with left/right tilt. Stay centered to preserve points and clear music.' }),
   1: Object.freeze({
     id: 1,
     name: 'Level 1',

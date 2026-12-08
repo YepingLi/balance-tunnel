@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../app/Config';
+import { centerOffset } from '../logic/BalancePath';
 
 export class Tunnel {
   readonly group = new THREE.Group();
@@ -9,8 +10,18 @@ export class Tunnel {
   private starPositions: Float32Array;
   private rails: THREE.Line[] = [];
   private finish = new THREE.Group();
+  private curved = false;
+  private travelled = 0;
+  private guide: THREE.Line;
+  private target: THREE.Mesh;
 
   constructor() {
+    this.guide = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: 81 }, () => new THREE.Vector3()),
+    ), new THREE.LineBasicMaterial({ color: 0xffde75, transparent: true, opacity: 0.8 }));
+    this.target = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.025, 6, 48), new THREE.MeshBasicMaterial({ color: 0xffde75 }));
+    this.guide.visible = this.target.visible = false;
+    this.group.add(this.guide, this.target);
     const geometry = new THREE.TorusGeometry(CONFIG.tunnel.radius, 0.035, 6, 64);
     const colors = [0x25f4e6, 0x775dff, 0xe34dff];
     colors.forEach((color) => this.materials.push(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.58 })));
@@ -25,10 +36,10 @@ export class Tunnel {
     const lineMaterial = new THREE.LineBasicMaterial({ color: 0x193b68, transparent: true, opacity: 0.32 });
     for (let i = 0; i < 12; i++) {
       const angle = (i / 12) * Math.PI * 2;
-      const points = [
-        new THREE.Vector3(Math.cos(angle) * CONFIG.tunnel.radius, Math.sin(angle) * CONFIG.tunnel.radius, CONFIG.tunnel.nearZ),
-        new THREE.Vector3(Math.cos(angle) * CONFIG.tunnel.radius, Math.sin(angle) * CONFIG.tunnel.radius, CONFIG.tunnel.farZ),
-      ];
+      const points = Array.from({ length: 81 }, (_, j) => new THREE.Vector3(
+        Math.cos(angle) * CONFIG.tunnel.radius, Math.sin(angle) * CONFIG.tunnel.radius,
+        CONFIG.tunnel.nearZ + (CONFIG.tunnel.farZ - CONFIG.tunnel.nearZ) * j / 80,
+      ));
       const rail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMaterial);
       this.rails.push(rail);
       this.group.add(rail);
@@ -57,7 +68,10 @@ export class Tunnel {
     this.group.add(this.starField);
   }
 
-  reset(length: number): void {
+  reset(length: number, curved = false): void {
+    this.curved = curved;
+    this.travelled = 0;
+    this.guide.visible = this.target.visible = curved;
     this.rings.forEach((ring, index) => {
       ring.position.z = CONFIG.tunnel.nearZ - index * CONFIG.tunnel.ringSpacing;
       ring.rotation.z = index * 0.075;
@@ -66,10 +80,12 @@ export class Tunnel {
     for (let i = 0; i < 240; i++) this.resetStar(i, Math.random() * 110 - 100);
     (this.starField.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     this.setDistanceRemaining(length);
+    this.updateCurve();
   }
 
   update(delta: number, speed: number, energy: number, elapsed: number, distanceRemaining = Infinity): void {
     const totalLength = CONFIG.tunnel.ringCount * CONFIG.tunnel.ringSpacing;
+    this.travelled += speed * delta;
     this.rings.forEach((ring, index) => {
       ring.position.z += speed * delta;
       if (ring.position.z > CONFIG.tunnel.nearZ) ring.position.z -= totalLength;
@@ -86,6 +102,7 @@ export class Tunnel {
     }
     (this.starField.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     this.setDistanceRemaining(distanceRemaining);
+    this.updateCurve();
   }
 
   dispose(): void {
@@ -109,7 +126,7 @@ export class Tunnel {
     const endZ = Math.max(CONFIG.tunnel.farZ, -distance);
     this.rails.forEach((rail) => {
       const positions = rail.geometry.attributes.position as THREE.BufferAttribute;
-      positions.setZ(1, endZ);
+      for (let j = 0; j < positions.count; j++) positions.setZ(j, CONFIG.tunnel.nearZ + (endZ - CONFIG.tunnel.nearZ) * j / (positions.count - 1));
       positions.needsUpdate = true;
       rail.geometry.computeBoundingSphere();
     });
@@ -121,5 +138,27 @@ export class Tunnel {
     this.starPositions[index * 3] = Math.cos(angle) * radius;
     this.starPositions[index * 3 + 1] = Math.sin(angle) * radius;
     this.starPositions[index * 3 + 2] = z;
+  }
+
+  private updateCurve(): void {
+    const offset = (z: number): number => this.curved ? centerOffset(this.travelled - z) : 0;
+    this.rings.forEach(ring => { ring.position.x = offset(ring.position.z); });
+    this.rails.forEach((rail, index) => {
+      const positions = rail.geometry.attributes.position as THREE.BufferAttribute;
+      const x = Math.cos(index / 12 * Math.PI * 2) * CONFIG.tunnel.radius;
+      for (let j = 0; j < positions.count; j++) positions.setX(j, x + offset(positions.getZ(j)));
+      positions.needsUpdate = true;
+      rail.geometry.computeBoundingSphere();
+    });
+    if (this.curved) {
+      const positions = this.guide.geometry.attributes.position as THREE.BufferAttribute;
+      for (let j = 0; j < positions.count; j++) {
+        const z = -j * 110 / (positions.count - 1);
+        positions.setXYZ(j, offset(z), 0, z);
+      }
+      positions.needsUpdate = true;
+      this.guide.geometry.computeBoundingSphere();
+      this.target.position.set(offset(0), 0, 0);
+    }
   }
 }

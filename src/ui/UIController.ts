@@ -1,5 +1,5 @@
 import { GameState } from '../app/GameState';
-import { LEVELS, type LevelConfig, type LevelId } from '../app/Levels';
+import { isBalanceLevel, LEVELS, type LevelConfig, type LevelId } from '../app/Levels';
 
 type Handler = () => void | Promise<void>;
 
@@ -44,7 +44,7 @@ export class UIController {
     this.on('next-level-button', actions.nextLevel);
     this.on('pause-home', actions.home);
     this.on('game-over-home', actions.home);
-    for (const id of [0, 1, 2] as const) {
+    for (const id of [0, '0+', 1, 2] as const) {
       const input = required<HTMLInputElement>(`level-${id}`);
       const listener = (): void => { if (input.checked) actions.selectLevel(id); };
       input.addEventListener('change', listener);
@@ -85,7 +85,7 @@ export class UIController {
       required('result-message').textContent = complete
         ? `${this.level.length}m cleared. ${this.level.id === 1 ? 'Ready to move in all directions?' : 'You made it through the final tunnel!'}`
         : `Try again to reach the end of the ${this.level.length}m tunnel.`;
-      if (this.level.id === 0) required('result-message').textContent = 'Balance session complete.';
+      if (isBalanceLevel(this.level.id)) required('result-message').textContent = 'Balance session complete.';
       required('next-level-button').classList.toggle('hidden', !complete || this.level.id !== 1);
       required('game-over-restart').textContent = complete ? 'Play again' : 'Restart';
       required('game-over-restart').classList.toggle('primary-button', !complete || this.level.id === 2);
@@ -95,22 +95,22 @@ export class UIController {
 
   setLevel(level: LevelConfig): void {
     this.level = level;
-    required('balance-duration').classList.toggle('hidden', level.id !== 0);
-    for (const id of [0, 1, 2] as const) required<HTMLInputElement>(`level-${id}`).checked = level.id === id;
+    required('balance-duration').classList.toggle('hidden', !isBalanceLevel(level.id));
+    for (const id of [0, '0+', 1, 2] as const) required<HTMLInputElement>(`level-${id}`).checked = level.id === id;
     required('level-description').textContent = level.description;
     required('hud-level').textContent = `${level.name} · Distance`;
     required('countdown-level').textContent = `${level.name} · Hold steady`;
     const directions = level.movement === 'horizontal' ? 'Tilt left and right' : 'Tilt in all directions';
-    required('countdown-guidance').textContent = level.id === 0 ? 'Stay in the center · keep the music clear' : `${directions} · ${level.length}m to the finish`;
+    required('countdown-guidance').textContent = isBalanceLevel(level.id) ? 'Stay in the center · keep the music clear' : `${directions} · ${level.length}m to the finish`;
     required<HTMLProgressElement>('hud-progress').max = level.length;
   }
 
   updateMetrics(score: number, time: number, distance: number): void {
-    if (this.level.id === 0) {
+    if (isBalanceLevel(this.level.id)) {
       required('hud-score').textContent = String(Math.floor(score));
       required('hud-time').textContent = this.formatTime(time);
       const duration = this.getDuration();
-      required('hud-level').textContent = 'Level 0 · Time remaining';
+      required('hud-level').textContent = `${this.level.name} · Time remaining`;
       required('hud-distance').textContent = this.formatTime(Math.max(0, duration - time));
       const bar = required<HTMLProgressElement>('hud-progress'); bar.max = duration; bar.value = time;
       return;
@@ -166,7 +166,7 @@ export class UIController {
     for (const id of ['restart-button', 'game-over-restart', 'next-level-button', 'pause-home', 'game-over-home']) {
       required<HTMLButtonElement>(id).disabled = busy;
     }
-    for (const id of [0, 1, 2] as const) required<HTMLInputElement>(`level-${id}`).disabled = busy;
+    for (const id of [0, '0+', 1, 2] as const) required<HTMLInputElement>(`level-${id}`).disabled = busy;
   }
 
   setError(message = ''): void {

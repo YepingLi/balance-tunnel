@@ -1,5 +1,5 @@
 import { GameState } from './GameState';
-import type { LevelId } from './Levels';
+import { isBalanceLevel, type LevelId } from './Levels';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Game } from '../game/Game';
 import { TiltController } from '../input/TiltController';
@@ -220,7 +220,7 @@ export class App {
       } else {
         const activeDelta = this.model.update(delta);
         this.game.update(activeDelta, this.model.speed, tilt, this.model.distanceRemaining);
-        const deviation = this.model.level.id === 0 ? this.game.deviation : 0;
+        const deviation = isBalanceLevel(this.model.level.id) ? this.game.deviation : 0;
         this.model.applyDeviation(activeDelta, deviation);
         this.audio.setDeviation(deviation);
         if (this.model.state === GameState.Playing && this.model.reachedFinish) this.onComplete();

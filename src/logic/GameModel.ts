@@ -1,6 +1,6 @@
 import { CONFIG } from '../app/Config';
 import { GameState } from '../app/GameState';
-import { LEVELS, type LevelConfig, type LevelId } from '../app/Levels';
+import { isBalanceLevel, LEVELS, type LevelConfig, type LevelId } from '../app/Levels';
 import { clamp01 } from './math';
 
 export class GameModel {
@@ -19,7 +19,7 @@ export class GameModel {
 
   get distanceRemaining(): number { return Math.max(0, this.level.length - this.distance); }
 
-  get reachedFinish(): boolean { return this.level.id === 0 ? this.time >= this.duration : this.distanceRemaining === 0; }
+  get reachedFinish(): boolean { return isBalanceLevel(this.level.id) ? this.time >= this.duration : this.distanceRemaining === 0; }
 
   selectLevel(id: LevelId): void {
     this.level = LEVELS[id];
@@ -28,7 +28,7 @@ export class GameModel {
   }
 
   reset(): void {
-    this.score = this.level.id === 0 ? 100 : 0;
+    this.score = isBalanceLevel(this.level.id) ? 100 : 0;
     this.time = 0;
     this.distance = 0;
     this.speed = CONFIG.speed.start;
@@ -53,7 +53,7 @@ export class GameModel {
 
   update(deltaSeconds: number): number {
     if (this.state !== GameState.Playing || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0 || this.reachedFinish) return 0;
-    const dt = Math.min(deltaSeconds, 0.1, this.level.id === 0 ? this.duration - this.time : Infinity);
+    const dt = Math.min(deltaSeconds, 0.1, isBalanceLevel(this.level.id) ? this.duration - this.time : Infinity);
     this.speed = speedAtTime(this.time + dt);
     const travel = Math.min(this.speed * dt, this.distanceRemaining);
     const activeDelta = travel / this.speed;
@@ -67,7 +67,7 @@ export class GameModel {
   }
 
   applyDeviation(delta: number, deviation: number): void {
-    if (this.level.id === 0 && this.state === GameState.Playing)
+    if (isBalanceLevel(this.level.id) && this.state === GameState.Playing)
       this.score = Math.max(0, this.score - Math.max(0, Math.min(1, deviation)) * delta * 5);
   }
 
