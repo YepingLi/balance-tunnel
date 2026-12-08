@@ -11,6 +11,9 @@ export class AudioEngine {
   private frequencyData: Uint8Array<ArrayBuffer> | null = null;
   private musicGain: GainNode | null = null;
   private effectsGain: GainNode | null = null;
+  private deviation = 0;
+  private noiseGain: GainNode | null = null;
+  private noiseSource: AudioBufferSourceNode | null = null;
   private musicVolume = 0.6;
   private effectsVolume = 1;
   private musicBuffer: AudioBuffer | null = null;
@@ -47,11 +50,13 @@ export class AudioEngine {
 
   reset(): void {
     this.setPaused(true);
+    this.setDeviation(0);
     this.musicOffset = 0;
   }
 
   setPaused(paused: boolean): void {
     this.paused = paused;
+    this.setChannelGain(this.noiseGain, paused ? 0 : this.deviation * 0.18 * this.effectsVolume);
     if (paused) this.stopMusic();
     else this.playMusic();
   }
@@ -70,13 +75,33 @@ export class AudioEngine {
   setMusicVolume(volume: number): void {
     if (!Number.isFinite(volume)) return;
     this.musicVolume = clamp01(volume);
-    this.setChannelGain(this.musicGain, this.musicVolume);
+    this.setChannelGain(this.musicGain, this.musicVolume * (1 - this.deviation * 0.85));
   }
 
   setEffectsVolume(volume: number): void {
     if (!Number.isFinite(volume)) return;
     this.effectsVolume = clamp01(volume);
     this.setChannelGain(this.effectsGain, this.effectsVolume);
+    this.setChannelGain(this.noiseGain, this.paused ? 0 : this.deviation * 0.18 * this.effectsVolume);
+  }
+
+  setDeviation(value: number): void {
+    this.deviation = Number.isFinite(value) ? clamp01(value) : 0;
+    if (this.deviation > 0 && !this.noiseSource && this.context && this.master) {
+      const buffer = this.context.createBuffer(1, this.context.sampleRate, this.context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      this.noiseGain = this.context.createGain();
+      this.noiseGain.gain.value = 0;
+      this.noiseGain.connect(this.master);
+      this.noiseSource = this.context.createBufferSource();
+      this.noiseSource.buffer = buffer;
+      this.noiseSource.loop = true;
+      this.noiseSource.connect(this.noiseGain);
+      this.noiseSource.start();
+    }
+    this.setMusicVolume(this.musicVolume);
+    this.setChannelGain(this.noiseGain, this.paused ? 0 : this.deviation * 0.18 * this.effectsVolume);
   }
 
   score(value: 1 | 5 | 10): void {
@@ -106,6 +131,10 @@ export class AudioEngine {
 
   dispose(): void {
     this.setPaused(true);
+    this.noiseSource?.stop();
+    this.noiseSource?.disconnect();
+    this.noiseSource = null;
+    this.noiseGain = null;
     void this.context?.close();
     this.context = null;
     this.master = null;

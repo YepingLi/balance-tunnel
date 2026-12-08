@@ -1,4 +1,4 @@
-export type LevelId = 1 | 2;
+export type LevelId = 0 | 1 | 2;
 export type MovementMode = 'horizontal' | 'free';
 
 export interface LevelConfig {
@@ -10,6 +10,7 @@ export interface LevelConfig {
 }
 
 export const LEVELS: Readonly<Record<LevelId, LevelConfig>> = Object.freeze({
+  0: Object.freeze({ id: 0, name: 'Level 0', movement: 'free', length: Infinity, description: 'Stay in the center. Start with 100 points; drifting loses points and adds static. Finish when the timer ends.' }),
   1: Object.freeze({
     id: 1,
     name: 'Level 1',

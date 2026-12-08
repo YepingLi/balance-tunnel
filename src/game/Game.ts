@@ -21,6 +21,8 @@ export class Game {
   private spawns = new SpawnManager();
   private callbacks: GameCallbacks;
   private audio: AudioEngine;
+  private balanceMode = false;
+  get deviation(): number { return Math.max(0, Math.min(1, (this.player.position.length() / CONFIG.player.maxRadius - 0.1) / 0.9)); }
   private running = false;
   private elapsed = 0;
   private webglLost = false;
@@ -46,6 +48,8 @@ export class Game {
   }
 
   reset(level: LevelConfig = LEVELS[1]): void {
+    this.balanceMode = level.id === 0;
+    this.spawns.group.visible = !this.balanceMode;
     this.elapsed = 0;
     this.player.reset(level.movement);
     this.spawns.reset(level.movement);
@@ -67,8 +71,8 @@ export class Game {
     const energy = this.audio.energy();
     this.tunnel.update(dt, speed, energy, this.elapsed, distanceRemaining);
     this.player.update(dt, tilt, energy, this.elapsed);
-    this.spawns.update(dt, speed, this.elapsed, distanceRemaining);
-    const result = this.spawns.collisions(this.player.position);
+    if (!this.balanceMode) this.spawns.update(dt, speed, this.elapsed, distanceRemaining);
+    const result = this.balanceMode ? { scores: [], hitObstacle: false } : this.spawns.collisions(this.player.position);
     result.scores.forEach((value) => this.callbacks.onScore(value));
     if (result.hitObstacle) this.callbacks.onCrash();
     const shake = result.hitObstacle ? 0.16 : 0;

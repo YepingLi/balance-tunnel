@@ -74,6 +74,7 @@ export class App {
     this.model.state = GameState.RequestingPermission;
     this.ui.showState(this.model.state);
     try {
+      this.model.setDuration(this.ui.getDuration());
       this.audio.reset();
       const [permission] = await Promise.all([
         this.tilt.requestPermission(),
@@ -219,6 +220,9 @@ export class App {
       } else {
         const activeDelta = this.model.update(delta);
         this.game.update(activeDelta, this.model.speed, tilt, this.model.distanceRemaining);
+        const deviation = this.model.level.id === 0 ? this.game.deviation : 0;
+        this.model.applyDeviation(activeDelta, deviation);
+        this.audio.setDeviation(deviation);
         if (this.model.state === GameState.Playing && this.model.reachedFinish) this.onComplete();
         this.ui.updateMetrics(this.model.score, this.model.time, this.model.distance);
       }
