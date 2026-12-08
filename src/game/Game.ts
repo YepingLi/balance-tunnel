@@ -53,6 +53,9 @@ export class Game {
   reset(level: LevelConfig = LEVELS[1]): void {
     this.balanceMode = isBalanceLevel(level.id);
     this.curved = level.id === '0+';
+    this.camera.fov = this.curved ? 78 : 64;
+    this.camera.updateProjectionMatrix();
+    this.scene.fog = new THREE.FogExp2(0x050716, this.curved ? 0.032 : 0.018);
     this.travelled = 0;
     this.spawns.group.visible = !this.balanceMode;
     this.elapsed = 0;

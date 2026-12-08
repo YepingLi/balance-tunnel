@@ -14,8 +14,39 @@ export class Tunnel {
   private travelled = 0;
   private guide: THREE.Line;
   private target: THREE.Mesh;
+  private wall: THREE.Mesh;
+  private streaks: THREE.LineSegments;
 
   constructor() {
+    const vertices: number[] = [];
+    const wallColors: number[] = [];
+    const indices: number[] = [];
+    for (let row = 0; row <= 80; row++) {
+      for (let side = 0; side <= 24; side++) {
+        const angle = side / 24 * Math.PI * 2;
+        vertices.push(Math.cos(angle) * 3.6, Math.sin(angle) * 3.6, 5 - row * 115 / 80);
+        const shade = 0.4 + 0.6 * Math.pow(Math.abs(Math.sin(angle)), 2);
+        wallColors.push(0.035 * shade, 0.2 * shade, 0.38 * shade);
+        if (row < 80 && side < 24) {
+          const a = row * 25 + side;
+          indices.push(a, a + 25, a + 1, a + 1, a + 25, a + 26);
+        }
+      }
+    }
+    const wallGeometry = new THREE.BufferGeometry();
+    wallGeometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    wallGeometry.setAttribute('color', new THREE.Float32BufferAttribute(wallColors, 3));
+    wallGeometry.setIndex(indices);
+    this.wall = new THREE.Mesh(wallGeometry, new THREE.MeshBasicMaterial({
+      vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.55, depthWrite: false,
+    }));
+    this.wall.name = 'depth-wall';
+    this.streaks = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute(
+      'position', new THREE.Float32BufferAttribute(new Float32Array(48 * 3), 3),
+    ), new THREE.LineBasicMaterial({ color: 0x80edff, transparent: true, opacity: 0.85 }));
+    this.streaks.name = 'depth-streaks';
+    this.wall.visible = this.streaks.visible = false;
+    this.group.add(this.wall, this.streaks);
     this.guide = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
       Array.from({ length: 81 }, () => new THREE.Vector3()),
     ), new THREE.LineBasicMaterial({ color: 0xffde75, transparent: true, opacity: 0.8 }));
@@ -72,6 +103,7 @@ export class Tunnel {
     this.curved = curved;
     this.travelled = 0;
     this.guide.visible = this.target.visible = curved;
+    this.wall.visible = this.streaks.visible = curved;
     this.rings.forEach((ring, index) => {
       ring.position.z = CONFIG.tunnel.nearZ - index * CONFIG.tunnel.ringSpacing;
       ring.rotation.z = index * 0.075;
@@ -159,6 +191,26 @@ export class Tunnel {
       rail.geometry.computeBoundingSphere();
     });
     if (this.curved) {
+      const wallPositions = this.wall.geometry.attributes.position as THREE.BufferAttribute;
+      for (let row = 0; row <= 80; row++) {
+        const z = 5 - row * 115 / 80;
+        for (let side = 0; side <= 24; side++) {
+          wallPositions.setX(row * 25 + side, Math.cos(side / 24 * Math.PI * 2) * 3.6 + offset(z));
+        }
+      }
+      wallPositions.needsUpdate = true;
+      this.wall.geometry.computeBoundingSphere();
+      const streakPositions = this.streaks.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < 24; i++) {
+        const angle = i * 2.39996;
+        const z = 5 - ((i * 4.7 - this.travelled) % 115 + 115) % 115;
+        for (let end = 0; end < 2; end++) {
+          const depth = Math.max(-110, z - end * 2.4);
+          streakPositions.setXYZ(i * 2 + end, Math.cos(angle) * 3.52 + offset(depth), Math.sin(angle) * 3.52, depth);
+        }
+      }
+      streakPositions.needsUpdate = true;
+      this.streaks.geometry.computeBoundingSphere();
       const positions = this.guide.geometry.attributes.position as THREE.BufferAttribute;
       for (let j = 0; j < positions.count; j++) {
         const z = -j * 110 / (positions.count - 1);
